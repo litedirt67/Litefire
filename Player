@@ -1,0 +1,97 @@
+// Player.js
+/**
+ * Player class – representasi karakter ala Growtopia.
+ * Dapat dipakai di server Node.js (misalnya bersama Express API).
+ */
+class Player {
+  /**
+   * @param {Object} opts
+   * @param {string} opts.id          Unique player identifier
+   * @param {string} opts.name        Display name
+   * @param {Object} [opts.position]  {x, y, z}
+   */
+  constructor({ id, name, position = { x: 0, y: 0, z: 0 } }) {
+    this.id = id;
+    this.name = name;
+    this.position = { ...position };
+    this.health = 100;
+    this.inventory = {}; // e.g. { stone: 10, dirt: 5 }
+    this.lastChatTs = 0;
+  }
+
+  /** Move player to a new coordinate */
+  move(dx = 0, dy = 0, dz = 0) {
+    this.position.x += dx;
+    this.position.y += dy;
+    this.position.z += dz;
+    return this.position;
+  }
+
+  /** Set absolute position */
+  setPosition({ x, y, z }) {
+    this.position = { x, y, z };
+    return this.position;
+  }
+
+  /** Add items to inventory */
+  addItem(type, amount = 1) {
+    if (!type) return;
+    this.inventory[type] = (this.inventory[type] || 0) + amount;
+  }
+
+  /** Remove items from inventory (returns true if successful) */
+  removeItem(type, amount = 1) {
+    if (!this.inventory[type] || this.inventory[type] < amount) return false;
+    this.inventory[type] -= amount;
+    if (this.inventory[type] === 0) delete this.inventory[type];
+    return true;
+  }
+
+  /** Place a block in the world (requires the block in inventory) */
+  placeBlock(world, { x, y, z }, blockType) {
+    if (!this.removeItem(blockType, 1)) {
+      throw new Error(`Insufficient ${blockType} in inventory`);
+    }
+    const key = `${x},${y},${z}`;
+    if (world[key]) {
+      throw new Error('Block already exists at this position');
+    }
+    world[key] = { type: blockType, owner: this.id };
+    return world[key];
+  }
+
+  /** Send a chat message (rate‑limited to 1 msg per second) */
+  chat(message) {
+    const now = Date.now();
+    if (now - this.lastChatTs < 1000) {
+      throw new Error('Chat rate limit: 1 message per second');
+    }
+    this.lastChatTs = now;
+    return { user: this.name, msg: message, ts: now };
+  }
+
+  /** Take damage (clamp health to 0) */
+  takeDamage(amount) {
+    this.health = Math.max(this.health - amount, 0);
+    return this.health;
+  }
+
+  /** Heal player (max 100) */
+  heal(amount) {
+    this.health = Math.min(this.health + amount, 100);
+    return this.health;
+  }
+
+  /** Serialize player data (useful for sending to client) */
+  toJSON() {
+    return {
+      id: this.id,
+      name: this.name,
+      position: this.position,
+      health: this.health,
+      inventory: this.inventory,
+    };
+  }
+}
+
+module.exports = Player;
