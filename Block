@@ -1,0 +1,36 @@
+// Block.js
+/**
+ * Representasi satu blok dalam dunia Growtopia‑like.
+ * Setiap blok memiliki tipe, pemilik, dan koordinat.
+ */
+class Block {
+  /**
+   * @param {Object} opts
+   * @param {string} opts.type   Tipe blok (e.g. "stone", "dirt")
+   * @param {string} opts.owner  ID pemain yang menempatkan blok
+   * @param {Object} opts.pos    {x, y, z}
+   */
+  constructor({ type, owner, pos }) {
+    this.type = type;
+    this.owner = owner;
+    this.pos = { ...pos };
+    this.createdAt = Date.now();
+  }
+
+  /** Kunci unik untuk penyimpanan di World (x,y,z) */
+  static key({ x, y, z }) {
+    return `${x},${y},${z}`;
+  }
+
+  /** Mengembalikan representasi JSON */
+  toJSON() {
+    return {
+      type: this.type,
+      owner: this.owner,
+      pos: this.pos,
+      createdAt: this.createdAt,
+    };
+  }
+}
+
+module.exports = Block;
