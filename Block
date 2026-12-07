@@ -1,36 +1,55 @@
-// Block.js
+// Weather.js
 /**
- * Representasi satu blok dalam dunia Growtopia‑like.
- * Setiap blok memiliki tipe, pemilik, dan koordinat.
+ * Sistem cuaca sederhana untuk dunia Growtopia‑like.
+ * Cuaca dapat berubah secara periodik atau dipaksa lewat API.
  */
-class Block {
+class Weather {
   /**
    * @param {Object} opts
-   * @param {string} opts.type   Tipe blok (e.g. "stone", "dirt")
-   * @param {string} opts.owner  ID pemain yang menempatkan blok
-   * @param {Object} opts.pos    {x, y, z}
+   * @param {Array<string>} opts.types   Daftar tipe cuaca yang memungkinkan
+   * @param {number} opts.minDuration   Durasi minimum (ms) tiap cuaca
+   * @param {number} opts.maxDuration   Durasi maksimum (ms) tiap cuaca
    */
-  constructor({ type, owner, pos }) {
-    this.type = type;
-    this.owner = owner;
-    this.pos = { ...pos };
-    this.createdAt = Date.now();
+  constructor({ types = ['clear', 'rain', 'snow', 'storm'], minDuration = 30000, maxDuration = 120000 } = {}) {
+    this.types = types;
+    this.minDuration = minDuration;
+    this.maxDuration = maxDuration;
+
+    this.current = { type: 'clear', expiresAt: 0 };
+    this._scheduleNext();
   }
 
-  /** Kunci unik untuk penyimpanan di World (x,y,z) */
-  static key({ x, y, z }) {
-    return `${x},${y},${z}`;
-  }
-
-  /** Mengembalikan representasi JSON */
-  toJSON() {
-    return {
-      type: this.type,
-      owner: this.owner,
-      pos: this.pos,
-      createdAt: this.createdAt,
+  /** Pilih cuaca acak dan set timer selanjutnya */
+  _scheduleNext() {
+    const nextType = this.types[Math.floor(Math.random() * this.types.length)];
+    const duration = this.minDuration + Math.random() * (this.maxDuration - this.minDuration);
+    this.current = {
+      type: nextType,
+      expiresAt: Date.now() + duration,
     };
+    // Set timer untuk otomatis berubah
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => this._scheduleNext(), duration);
+  }
+
+  /** Dapatkan cuaca saat ini, memperbarui bila sudah kedaluwarsa */
+  getCurrent() {
+    if (Date.now() >= this.current.expiresAt) {
+      this._scheduleNext();
+    }
+    return { type: this.current.type, remaining: this.current.expiresAt - Date.now() };
+  }
+
+  /** Paksa perubahan cuaca (misalnya lewat API) */
+  force(type, duration = this.minDuration) {
+    if (!this.types.includes(type)) throw new Error(`Invalid weather type: ${type}`);
+    this.current = {
+      type,
+      expiresAt: Date.now() + Math.max(duration, this.minDuration),
+    };
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => this._scheduleNext(), this.current.expiresAt - Date.now());
   }
 }
 
-module.exports = Block;
+module.exports = Weather;
